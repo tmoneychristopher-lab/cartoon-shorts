@@ -427,3 +427,233 @@ def render_frames(out_dir, f0, f1):
     s.render.filepath = out_dir.rstrip('/') + '/f_'
     s.render.use_file_extension = True
     bpy.ops.render.render(animation=True)
+
+# ================================================================== v2 look (matches the reference shorts)
+def flatmat(hexc, flat=0.55, rough=0.6, name=None):
+    """saturated, low-shading toon-ish colour: principled + some emission of the same colour."""
+    key = name or f'flat_{hexc}_{flat}'
+    if key in _MATS: return _MATS[key]
+    m = mat(hexc, rough, emit=flat, name=key)
+    return m
+
+def noisemat(c1, c2, scale=8.0, rough=0.85, name=None, bump=0.3):
+    """textured ground (gravel, tarmac, grass) — two colours mixed by noise, with bump."""
+    key = name or f'noise_{c1}_{c2}_{scale}'
+    if key in _MATS: return _MATS[key]
+    m = bpy.data.materials.new(key); m.use_nodes = True; nt = m.node_tree
+    b = nt.nodes['Principled BSDF']; b.inputs['Roughness'].default_value = rough
+    nz = nt.nodes.new('ShaderNodeTexNoise'); nz.inputs['Scale'].default_value = scale; nz.inputs['Detail'].default_value = 6
+    ramp = nt.nodes.new('ShaderNodeValToRGB')
+    ramp.color_ramp.elements[0].color = hexcol(c1); ramp.color_ramp.elements[1].color = hexcol(c2)
+    ramp.color_ramp.elements[0].position = 0.35; ramp.color_ramp.elements[1].position = 0.65
+    nt.links.new(nz.outputs['Fac'], ramp.inputs['Fac']); nt.links.new(ramp.outputs[0], b.inputs['Base Color'])
+    bp = nt.nodes.new('ShaderNodeBump'); bp.inputs['Strength'].default_value = bump
+    nt.links.new(nz.outputs['Fac'], bp.inputs['Height']); nt.links.new(bp.outputs[0], b.inputs['Normal'])
+    _MATS[key] = m; return m
+
+def person2(loc, body='#e8862a', hat=None, hatcol='#c8312c', hair='short', haircol='#2a1d16', glasses=False,
+            face_rot=0.0, s=1.0, coat=None, details='buttons', mood='neutral', look=(0.0, 0.0), name='p'):
+    """Reference-style stickman: big flat white head with drawn face, tall bright body, long stick legs."""
+    blk = mat('#0e0d0d', 0.6, name='ink')
+    white = flatmat('#ffffff', 0.85, name='headwhite')
+    root = empty(loc); root.rotation_euler = (0, 0, face_rot); root.scale = (s, s, s)
+    for dx in (-0.1, 0.1):                                     # long stick legs
+        cyl((dx, 0, 0.36), 0.026, 0.72, blk, parent=root, verts=8)
+    # tall rounded body (capsule-egg), slightly wider at the bottom
+    bpy.ops.mesh.primitive_uv_sphere_add(segments=40, ring_count=20, radius=1, location=(0, 0, 0))
+    b = bpy.context.object
+    for v in b.data.vertices:
+        w = 1.0 + 0.10 * (-v.co.z); v.co.x *= w; v.co.y *= w
+    b.scale = (0.36, 0.30, 0.6); b.location = (0, 0, 1.22); smooth(b)
+    b.data.materials.append(flatmat(body, 0.35))
+    b.parent = root; outline(b, 0.02)
+    D = flatmat('#0e0d0d', 0.0, name='inkflat')
+    if coat:                                                    # open coat panels over a shirt colour
+        for sd in (-1, 1):
+            box((sd * 0.2, -0.27, 1.15), (0.2, 0.03, 0.95), flatmat(coat, 0.45), parent=root, ol=0.012, bevel=0.03)
+            box((sd * 0.22, -0.3, 0.95), (0.13, 0.02, 0.12), flatmat(coat, 0.45), parent=root, ol=0.01)   # pockets
+    if details == 'buttons':
+        for k in range(3): sphere((0, -0.305, 1.42 - k * 0.2), 0.025, D, parent=root, seg=10)
+    elif details == 'straps':
+        for sd in (-1, 1):
+            box((sd * 0.14, -0.29, 1.3), (0.06, 0.02, 0.75), flatmat('#2b2b2f', 0.2), parent=root)
+            box((sd * 0.14, -0.31, 1.0), (0.08, 0.02, 0.06), flatmat('#c9c9c9', 0.3), parent=root)
+    # thin arms with small round hands, hung OUTSIDE the body
+    arms = []
+    for sd in (-1, 1):
+        piv = empty((sd * 0.33, -0.05, 1.5), root)
+        cyl((0, 0, -0.38), 0.024, 0.76, blk, parent=piv, verts=8)
+        sphere((0, 0, -0.78), 0.055, white, parent=piv, ol=0.012, seg=12)
+        piv.rotation_euler = (0, sd * math.radians(-14), 0); arms.append(piv)
+    # big flat white head
+    head = empty((0, 0, 2.08), root)
+    sphere((0, 0, 0), 0.46, white, parent=head, ol=0.032, seg=48)
+    # eyes: white sclera discs with black rims + pupils (reference style), or dot eyes
+    eyes = []
+    for dx in (-0.15, 0.15):
+        e = empty((dx, -0.43, 0.04), head)
+        sphere((0, 0, 0), 0.105, white, scale=(1, 0.45, 1.15), parent=e, ol=0.018, seg=24)
+        sphere((look[0] * 0.035, -0.045, look[1] * 0.035), 0.05, D, scale=(1, 0.5, 1.2), parent=e, seg=16)
+        eyes.append(e)
+        br = box((dx, -0.425, 0.2 + (0.02 if mood == 'shock' else 0)), (0.13, 0.03, 0.028), D, parent=head,
+                 rot=(0, math.radians((12 if dx < 0 else -12) * (-1 if mood == 'angry' else 1)), 0))
+    mouth = sphere((0, -0.445, -0.2), 0.06, mat('#3a0f0f', 0.6, name='mouth2'), scale=(1, 0.3, 0.12), parent=head, seg=16)
+    if glasses:
+        for dx in (-0.15, 0.15):
+            bpy.ops.mesh.primitive_torus_add(major_radius=0.12, minor_radius=0.014, location=(dx, -0.45, 0.04),
+                                             rotation=(math.radians(90), 0, 0))
+            g = bpy.context.object; setmat(g, D); g.parent = head
+        box((0, -0.46, 0.05), (0.07, 0.02, 0.02), D, parent=head)
+    H = flatmat(haircol, 0.3)
+    if hair in ('short', 'side'):
+        bpy.ops.mesh.primitive_uv_sphere_add(segments=40, ring_count=20, radius=0.475, location=(0, 0.02, 0.0))
+        h = bpy.context.object; bm = bmesh.new(); bm.from_mesh(h.data)
+        bmesh.ops.delete(bm, geom=[v for v in bm.verts if v.co.z < 0.24 - 0.30 * max(0, v.co.y) - 0.10 * v.co.x], context='VERTS')
+        bm.to_mesh(h.data); bm.free(); smooth(h); setmat(h, H); h.parent = head; outline(h, 0.018)
+    elif hair == 'grey':
+        for sd in (-1, 1):
+            sphere((sd * 0.4, 0.05, 0.05), 0.15, flatmat('#d0d0d0', 0.5), scale=(0.6, 1, 1), parent=head, ol=0.012)
+    if hat == 'cap':
+        bpy.ops.mesh.primitive_uv_sphere_add(segments=40, ring_count=20, radius=0.48, location=(0, 0, 0.02))
+        h = bpy.context.object; bm = bmesh.new(); bm.from_mesh(h.data)
+        bmesh.ops.delete(bm, geom=[v for v in bm.verts if v.co.z < 0.16], context='VERTS'); bm.to_mesh(h.data); bm.free()
+        smooth(h); setmat(h, flatmat(hatcol, 0.35)); h.parent = head; outline(h, 0.018)
+        box((0, -0.5, 0.2), (0.5, 0.34, 0.03), flatmat(hatcol, 0.35), parent=head, ol=0.012, rot=(math.radians(-8), 0, 0))
+    elif hat == 'fedora':
+        cyl((0, 0, 0.33), 0.66, 0.03, flatmat(hatcol, 0.3), parent=head, ol=0.014, verts=40)
+        cyl((0, 0, 0.5), 0.36, 0.34, flatmat(hatcol, 0.3), parent=head, ol=0.016, verts=40)
+        cyl((0, 0, 0.39), 0.365, 0.07, flatmat('#c8312c', 0.4), parent=head, verts=40)
+    elif hat == 'hardhat':
+        bpy.ops.mesh.primitive_uv_sphere_add(segments=40, ring_count=20, radius=0.5, location=(0, 0, 0.1))
+        h = bpy.context.object; bm = bmesh.new(); bm.from_mesh(h.data)
+        bmesh.ops.delete(bm, geom=[v for v in bm.verts if v.co.z < -0.01], context='VERTS'); bm.to_mesh(h.data); bm.free()
+        smooth(h); setmat(h, flatmat('#f2b632', 0.4)); outline(h, 0.018); h.parent = head
+        cyl((0, -0.05, 0.11), 0.58, 0.035, flatmat('#e0a21f', 0.4), parent=head, verts=40, ol=0.012)
+    return dict(root=root, head=head, mouth=mouth, eyes=eyes, arm=arms[1], arms=arms, body=b)
+
+def billboard(png, loc, height, cam_xy, sun_rot=None, flat=0.85, name='bb'):
+    """2D cut-out character standing in 3D. Faces the camera; a hidden twin turned toward the sun casts its shadow."""
+    img = bpy.data.images.load(png, check_existing=True)
+    if img.source != 'FILE': pass
+    w, h = img.size; width = height * w / h
+    def make(nm):
+        bpy.ops.mesh.primitive_plane_add(size=1, location=(0, 0, 0)); p = bpy.context.object; p.name = nm
+        p.scale = (width, 1, 1); bpy.ops.object.transform_apply(scale=True)
+        for v in p.data.vertices: v.co = Vector((v.co.x, 0, (v.co.y + 0.5) * height))
+        p.data.update()
+        m = bpy.data.materials.new(nm + '_m'); m.use_nodes = True; nt = m.node_tree
+        b = nt.nodes['Principled BSDF']; t = nt.nodes.new('ShaderNodeTexImage'); t.image = img
+        t.interpolation = 'Cubic'
+        nt.links.new(t.outputs['Color'], b.inputs['Base Color']); nt.links.new(t.outputs['Alpha'], b.inputs['Alpha'])
+        nt.links.new(t.outputs['Color'], b.inputs['Emission Color']); b.inputs['Emission Strength'].default_value = flat
+        b.inputs['Roughness'].default_value = 0.9
+        if 'Specular IOR Level' in b.inputs: b.inputs['Specular IOR Level'].default_value = 0.0
+        p.data.materials.append(m); p.location = loc
+        return p, t
+    p, tex = make(name)
+    dx, dy = cam_xy[0] - loc[0], cam_xy[1] - loc[1]
+    p.rotation_euler = (0, 0, math.atan2(dx, -dy))
+    p.visible_shadow = False
+    sh, tex2 = make(name + '_shadow')
+    sh.visible_camera = False; sh.visible_diffuse = False; sh.visible_glossy = False
+    sh.visible_transmission = False; sh.visible_volume_scatter = False
+    if sun_rot is not None:
+        sh.rotation_euler = (0, 0, math.radians(sun_rot[2]))
+    return p, tex, tex2
+
+def sky_card(png, loc, width, cam_xy):
+    """flat painted cloud card facing the camera, unlit (emission) so it reads like the reference skies."""
+    img = bpy.data.images.load(png, check_existing=True); w, h = img.size; height = width * h / w
+    bpy.ops.mesh.primitive_plane_add(size=1); p = bpy.context.object
+    for v in p.data.vertices: v.co = Vector((v.co.x * width, 0, (v.co.y + 0.5) * height))
+    m = bpy.data.materials.new('skycard'); m.use_nodes = True; nt = m.node_tree; nt.nodes.clear()
+    out = nt.nodes.new('ShaderNodeOutputMaterial'); t = nt.nodes.new('ShaderNodeTexImage'); t.image = img
+    em = nt.nodes.new('ShaderNodeEmission'); tr = nt.nodes.new('ShaderNodeBsdfTransparent'); mx = nt.nodes.new('ShaderNodeMixShader')
+    nt.links.new(t.outputs['Color'], em.inputs['Color']); em.inputs['Strength'].default_value = 1.0
+    nt.links.new(t.outputs['Alpha'], mx.inputs['Fac']); nt.links.new(tr.outputs[0], mx.inputs[1]); nt.links.new(em.outputs[0], mx.inputs[2])
+    nt.links.new(mx.outputs[0], out.inputs[0]); p.data.materials.append(m)
+    p.location = loc; dx, dy = cam_xy[0] - loc[0], cam_xy[1] - loc[1]; p.rotation_euler = (0, 0, math.atan2(dx, -dy))
+    p.visible_shadow = False
+    return p
+
+def scatter(obj_src, count, area_xy, z, seed=0, scale=(0.6, 1.4)):
+    """cheap instanced scatter (pebbles, tufts) with linked duplicates."""
+    import random
+    r = random.Random(seed)
+    for k in range(count):
+        d = obj_src.copy(); bpy.context.collection.objects.link(d)
+        d.location = (r.uniform(*area_xy[0]), r.uniform(*area_xy[1]), z)
+        sc = r.uniform(*scale); d.scale = (sc * r.uniform(0.8, 1.3), sc * r.uniform(0.8, 1.3), sc * r.uniform(0.5, 0.9))
+        d.rotation_euler = (0, 0, r.uniform(0, 6.28))
+
+def world_sky(top='#0f5fd6', horizon='#9fd2fb', cloud='#ffffff', cover=0.5, scale=2.2, strength=1.0):
+    """gradient sky with soft, wispy painted clouds (noise on the view direction)."""
+    w = bpy.data.worlds.new('SKY'); bpy.context.scene.world = w; w.use_nodes = True
+    nt = w.node_tree; nt.nodes.clear(); L_ = nt.links.new
+    out = nt.nodes.new('ShaderNodeOutputWorld'); bg = nt.nodes.new('ShaderNodeBackground')
+    tc = nt.nodes.new('ShaderNodeTexCoord'); sep = nt.nodes.new('ShaderNodeSeparateXYZ'); L_(tc.outputs['Generated'], sep.inputs[0])
+    mp = nt.nodes.new('ShaderNodeMapRange'); mp.inputs['From Min'].default_value = 0.0; mp.inputs['From Max'].default_value = 0.7
+    L_(sep.outputs['Z'], mp.inputs['Value'])
+    grad = nt.nodes.new('ShaderNodeValToRGB'); grad.color_ramp.elements[0].color = hexcol(horizon); grad.color_ramp.elements[1].color = hexcol(top)
+    L_(mp.outputs[0], grad.inputs['Fac'])
+    # clouds: project direction onto a dome plane (x/z, y/z) so clouds flatten toward the horizon
+    dv = nt.nodes.new('ShaderNodeVectorMath'); dv.operation = 'DIVIDE'
+    mx = nt.nodes.new('ShaderNodeMath'); mx.operation = 'MAXIMUM'; mx.inputs[1].default_value = 0.08
+    L_(sep.outputs['Z'], mx.inputs[0])
+    cmb = nt.nodes.new('ShaderNodeCombineXYZ'); L_(mx.outputs[0], cmb.inputs['X']); L_(mx.outputs[0], cmb.inputs['Y']); L_(mx.outputs[0], cmb.inputs['Z'])
+    L_(tc.outputs['Generated'], dv.inputs[0]); L_(cmb.outputs[0], dv.inputs[1])
+    sc = nt.nodes.new('ShaderNodeMapping'); sc.inputs['Scale'].default_value = (0.35, 0.9, 1.0); L_(dv.outputs[0], sc.inputs['Vector'])
+    nz = nt.nodes.new('ShaderNodeTexNoise'); nz.inputs['Scale'].default_value = scale; nz.inputs['Detail'].default_value = 8
+    nz.inputs['Roughness'].default_value = 0.6; L_(sc.outputs[0], nz.inputs['Vector'])
+    cr = nt.nodes.new('ShaderNodeValToRGB'); cr.color_ramp.elements[0].position = 0.62 - cover * 0.25; cr.color_ramp.elements[1].position = 0.62 - cover * 0.25 + 0.2
+    L_(nz.outputs['Fac'], cr.inputs['Fac'])
+    fade = nt.nodes.new('ShaderNodeMath'); fade.operation = 'MULTIPLY'; L_(cr.outputs[0], fade.inputs[0])
+    hz = nt.nodes.new('ShaderNodeMapRange'); hz.inputs['From Min'].default_value = 0.0; hz.inputs['From Max'].default_value = 0.12
+    L_(sep.outputs['Z'], hz.inputs['Value']); L_(hz.outputs[0], fade.inputs[1])
+    mix = nt.nodes.new('ShaderNodeMix'); mix.data_type = 'RGBA'
+    L_(fade.outputs[0], mix.inputs['Factor']); L_(grad.outputs[0], mix.inputs[6]); mix.inputs[7].default_value = hexcol(cloud)
+    L_(mix.outputs[2], bg.inputs['Color']); bg.inputs['Strength'].default_value = strength; L_(bg.outputs[0], out.inputs[0])
+    return w
+
+# ================================================================== animated 2D cut-out characters
+CHARS = []
+def actor(name, spec, loc, height, sun_rot, talk=(), seed=0.0, base_mouth=None):
+    """2D character billboard with mouth flaps while talking, blinking, and always turned to the camera.
+    spec: kwargs for char2d.draw. talk: [(start, end), ...] seconds."""
+    import char2d, os
+    os.makedirs('/tmp/actors', exist_ok=True)
+    base = dict(spec); bm = base_mouth or base.pop('mouth', 'line'); base.pop('mouth', None)
+    variants = {}
+    for mk in (bm, 'open', 'open2'):
+        for bl in (False, True):
+            p = f'/tmp/actors/{name}_{mk}_{int(bl)}.png'
+            char2d.draw(p, mouth=mk, blink=bl, **base); variants[(mk, bl)] = p
+    plane, tex, tex2 = billboard(variants[(bm, False)], loc, height, (0, -10), sun_rot, name=name)
+    imgs = {k: bpy.data.images.load(v, check_existing=True) for k, v in variants.items()}
+    CHARS.append(dict(plane=plane, tex=tex, imgs=imgs, talk=list(talk), seed=seed, bm=bm))
+    return plane
+
+def _actors_update(scene, *a):
+    t = scene.frame_current / scene.render.fps
+    cam = scene.camera
+    cp = Vector((0, -10, 1))
+    if cam:
+        cp = cam.location.copy()
+        ad = cam.animation_data
+        if ad and ad.action:
+            for fc in _fcurves(ad.action):
+                if fc.data_path == 'location': cp[fc.array_index] = fc.evaluate(scene.frame_current)
+    for A in CHARS:
+        p = A['plane']; dx, dy = cp.x - p.location.x, cp.y - p.location.y
+        p.rotation_euler = (0, 0, math.atan2(dx, -dy))
+        talking = any(s <= t <= e for s, e in A['talk'])
+        if talking:
+            ph = int(t * 9 + A['seed'] * 3) % 4
+            mk = ('open', 'open2', A['bm'], 'open')[ph]
+        else:
+            mk = A['bm']
+        blink = ((t + A['seed']) % 3.4) < 0.13
+        A['tex'].image = A['imgs'][(mk, blink)]
+
+def enable_actors():
+    bpy.app.handlers.frame_change_pre.append(_actors_update)
