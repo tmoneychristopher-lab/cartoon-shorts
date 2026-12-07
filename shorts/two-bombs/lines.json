@@ -1,0 +1,72 @@
+[
+ {
+  "i": 0,
+  "sp": "N",
+  "text": "In August nineteen forty-five, one man was caught in an atomic bomb blast. Three days later, he was caught in another one.",
+  "start": 0.03,
+  "end": 6.899
+ },
+ {
+  "i": 1,
+  "sp": "N",
+  "text": "His name was Tsutomu Yamaguchi, a ship engineer for Mitsubishi. He had spent three months in Hiroshima designing an oil tanker, and August sixth was supposed to be his last day.",
+  "start": 7.079,
+  "end": 17.316
+ },
+ {
+  "i": 2,
+  "sp": "N",
+  "text": "At eight fifteen that morning, a blinding flash lit up the sky. He was about three kilometers away. The blast threw him off his feet and burned his face and arms.",
+  "start": 17.496,
+  "end": 26.613
+ },
+ {
+  "i": 3,
+  "sp": "N",
+  "text": "He spent the night in a shelter, then caught a train home to Nagasaki.",
+  "start": 26.793,
+  "end": 30.337
+ },
+ {
+  "i": 4,
+  "sp": "N",
+  "text": "On August ninth, still wrapped in bandages, he went to work and told his boss what he had seen.",
+  "start": 30.517,
+  "end": 35.604
+ },
+ {
+  "i": 5,
+  "sp": "B",
+  "text": "One bomb? A whole city? That's impossible.",
+  "start": 35.784,
+  "end": 38.435
+ },
+ {
+  "i": 6,
+  "sp": "N",
+  "text": "Right then, the room went white again.",
+  "start": 38.615,
+  "end": 40.315
+ },
+ {
+  "i": 7,
+  "sp": "Y",
+  "text": "I thought the mushroom cloud had followed me from Hiroshima.",
+  "start": 40.495,
+  "end": 43.305
+ },
+ {
+  "i": 8,
+  "sp": "N",
+  "text": "Somehow, he survived a second time. So did his wife and baby son.",
+  "start": 43.485,
+  "end": 47.2
+ },
+ {
+  "i": 9,
+  "sp": "N",
+  "text": "Tsutomu Yamaguchi lived to ninety-three, and spent his last years speaking out against nuclear weapons.",
+  "start": 47.38,
+  "end": 53.219
+ }
+]

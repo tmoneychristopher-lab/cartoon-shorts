@@ -45,7 +45,7 @@ def dashed(c, pts, col, w=5):
 
 def draw(path, body='#e8862a', outfit='coat', coat2='#c25e17', hair='brown', hat=None, hatcol='#4a3426',
          eyes='dot', brows='flat', mouth='line', glasses=False, arm_l='rest', arm_r='rest', look=0.0,
-         blink=False, mustache=False, legs='stand', facing=1):
+         blink=False, mustache=False, legs='stand', facing=1, sweat=False, hat_fly=None, shake=False):
     s = cairo.ImageSurface(cairo.FORMAT_ARGB32, W, H); c = cairo.Context(s)
     cx = W / 2
     HY, HR = 470, 235                       # head centre / radius
@@ -278,6 +278,8 @@ def draw(path, body='#e8862a', outfit='coat', coat2='#c25e17', hair='brown', hat
         c.set_source_rgb(*rgb('#d9545a')); c.fill()
     # hats
     hc = rgb(hatcol)
+    if hat_fly:
+        c.save(); c.translate(cx + hat_fly[0], HY - HR + hat_fly[1]); c.rotate(hat_fly[2]); c.translate(-cx, -(HY - HR))
     if hat == 'fedora':
         c.new_path(); c.save(); c.translate(cx, HY - HR * 0.62); c.scale(1, 0.24); c.arc(0, 0, HR * 1.4, 0, 2 * math.pi); c.restore()
         fill_stroke(c, shade(hc, 0.9))
@@ -300,6 +302,18 @@ def draw(path, body='#e8862a', outfit='coat', coat2='#c25e17', hair='brown', hat
         c.new_path(); c.move_to(cx - HR - 50, HY - 22); c.line_to(cx + HR + 50, HY - 22)
         c.set_source_rgb(*rgb('#e0a21f')); c.set_line_width(16); c.stroke()
         c.new_path(); c.move_to(cx, HY - HR - 12); c.line_to(cx, HY - 40); c.set_source_rgba(1, 1, 1, 0.35); c.set_line_width(24); c.stroke()
+    if hat_fly: c.restore()
+    if sweat:   # light-blue outlined teardrop at the temple
+        x0, y0 = cx + fx + HR * 0.78, HY - HR * 0.45
+        c.new_path(); c.move_to(x0, y0 - 55); c.curve_to(x0 + 30, y0 - 5, x0 + 32, y0 + 30, x0, y0 + 32)
+        c.curve_to(x0 - 32, y0 + 30, x0 - 30, y0 - 5, x0, y0 - 55); c.close_path()
+        c.set_source_rgb(*rgb('#8fd3ff')); c.fill_preserve(); stroke(c, 8)
+        c.new_path(); c.arc(x0 - 8, y0 + 8, 7, 0, 2 * math.pi); c.set_source_rgb(1, 1, 1); c.fill()
+    if shake:   # drawn shake lines beside the head
+        for sd in (-1, 1):
+            for k in range(3):
+                x = cx + sd * (HR + 40 + k * 28); c.new_path(); c.move_to(x, HY - 70 + k * 20); c.line_to(x + sd * 10, HY + 50 - k * 20)
+                stroke(c, 9)
     s.write_to_png(path)
 
 if __name__ == '__main__':
