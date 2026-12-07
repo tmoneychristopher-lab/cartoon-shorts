@@ -1,0 +1,72 @@
+[
+ {
+  "i": 0,
+  "sp": "N",
+  "text": "In nineteen fifty-four, the world's first jet airliner kept breaking apart in the sky. And the killer was the shape of its windows.",
+  "start": 0.15,
+  "end": 8.188
+ },
+ {
+  "i": 1,
+  "sp": "N",
+  "text": "The de Havilland Comet flew higher and faster than any passenger plane before it. People loved it, and they loved its big, square windows.",
+  "start": 8.438,
+  "end": 16.769
+ },
+ {
+  "i": 2,
+  "sp": "N",
+  "text": "Then, in January, one broke up over the sea near the island of Elba. Three months later, another went down near Naples.",
+  "start": 17.019,
+  "end": 24.686
+ },
+ {
+  "i": 3,
+  "sp": "E",
+  "text": "Planes don't just fall apart. Something is tearing them open.",
+  "start": 24.936,
+  "end": 28.52
+ },
+ {
+  "i": 4,
+  "sp": "N",
+  "text": "So investigators sank a whole Comet in a giant tank of water, and pumped the cabin up and down, over and over, like flying thousands of trips in a row.",
+  "start": 28.77,
+  "end": 38.331
+ },
+ {
+  "i": 5,
+  "sp": "N",
+  "text": "After the equivalent of about three thousand flights, it burst open. And the tear started at a sharp corner, right by a window.",
+  "start": 38.581,
+  "end": 46.379
+ },
+ {
+  "i": 6,
+  "sp": "N",
+  "text": "You see, every time a plane climbs, the cabin puffs up like a balloon. The stress flows through the metal, but a sharp corner traps it. So a tiny crack grows, flight after flight.",
+  "start": 46.629,
+  "end": 56.972
+ },
+ {
+  "i": 7,
+  "sp": "N",
+  "text": "A curve lets the stress flow around it.",
+  "start": 57.222,
+  "end": 59.131
+ },
+ {
+  "i": 8,
+  "sp": "P",
+  "text": "So that's why mine is round.",
+  "start": 59.381,
+  "end": 60.926
+ },
+ {
+  "i": 9,
+  "sp": "N",
+  "text": "Every airliner since has had rounded windows. Look next time you fly.",
+  "start": 61.176,
+  "end": 65.442
+ }
+]
