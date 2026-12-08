@@ -45,7 +45,7 @@ def dashed(c, pts, col, w=5):
 
 def draw(path, body='#e8862a', outfit='coat', coat2='#c25e17', hair='brown', hat=None, hatcol='#4a3426',
          eyes='dot', brows='flat', mouth='line', glasses=False, arm_l='rest', arm_r='rest', look=0.0,
-         blink=False, mustache=False, legs='stand', facing=1, sweat=False, hat_fly=None, shake=False, hair_col='#4a3020', bandage=False, baby=False, wrinkles=False):
+         blink=False, mustache=False, legs='stand', facing=1, sweat=False, hat_fly=None, shake=False, hair_col='#4a3020', bandage=False, baby=False, wrinkles=False, head_col=None):
     s = cairo.ImageSurface(cairo.FORMAT_ARGB32, W, H); c = cairo.Context(s)
     cx = W / 2
     HY, HR = 470, 235                       # head centre / radius
@@ -227,7 +227,8 @@ def draw(path, body='#e8862a', outfit='coat', coat2='#c25e17', hair='brown', hat
         c.set_source_rgb(*rgb(hair_col)); c.fill_preserve(); stroke(c)
     c.new_path(); c.arc(cx, HY, HR, 0, 2 * math.pi)
     g = cairo.RadialGradient(cx + 60, HY - 70, HR * 0.2, cx, HY, HR * 1.05)
-    g.add_color_stop_rgb(0, 1, 1, 1); g.add_color_stop_rgb(0.72, 0.99, 0.99, 0.99); g.add_color_stop_rgb(1, 0.86, 0.87, 0.9)
+    hcol = rgb(head_col) if head_col else (1, 1, 1)
+    g.add_color_stop_rgb(0, *hcol); g.add_color_stop_rgb(0.72, *shade(hcol, 0.99)); g.add_color_stop_rgb(1, *shade(hcol, 0.86))
     c.set_source(g); c.fill_preserve(); stroke(c, 17)
     if hair in ('brown', 'bun'):
         c.save(); c.new_path(); c.arc(cx, HY, HR - 8, 0, 2 * math.pi); c.clip()

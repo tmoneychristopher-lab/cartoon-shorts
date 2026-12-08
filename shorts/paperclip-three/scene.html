@@ -1,0 +1,175 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8"><title>loading</title>
+<style>html,body{margin:0;background:#000}canvas{display:block}</style>
+<script type="importmap">{"imports":{"three":"./node_modules/three/build/three.module.js","three/addons/":"./node_modules/three/examples/jsm/"}}</script>
+</head><body>
+<script type="module">
+// Rick's Clips-style 5 s test in three.js: toon set + ink outlines + flat 2D cut-out character + travelling camera.
+import * as THREE from 'three';
+import { OutlineEffect } from 'three/addons/effects/OutlineEffect.js';
+
+const W = 1080, H = 1920, FPS = 30;
+const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
+renderer.setSize(W, H); renderer.setPixelRatio(1);
+renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap;
+renderer.outputColorSpace = THREE.SRGBColorSpace; renderer.toneMapping = THREE.NoToneMapping;
+document.body.appendChild(renderer.domElement);
+const effect = new OutlineEffect(renderer, { defaultThickness: 0.0042, defaultColor: [0.07, 0.06, 0.08], defaultAlpha: 1 });
+
+const scene = new THREE.Scene();
+scene.background = new THREE.Color('#1b2230');
+const camera = new THREE.PerspectiveCamera(50, W / H, 0.05, 100);
+camera.up.set(0, 0, 1);
+
+const loader = new THREE.TextureLoader();
+const tex = (f, rep) => { const t = loader.load('assets/' + f); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8;
+  if (rep) { t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(rep[0], rep[1]); } return t; };
+
+// 3-step toon ramp
+const ramp = new THREE.DataTexture(new Uint8Array([90, 170, 255]), 3, 1, THREE.RedFormat);
+ramp.minFilter = ramp.magFilter = THREE.NearestFilter; ramp.needsUpdate = true;
+const toon = (c, map) => new THREE.MeshToonMaterial({ color: c, gradientMap: ramp, map: map || null });
+
+function box(w, d, h, mat, x, y, z, rz = 0) {
+  const m = new THREE.Mesh(new THREE.BoxGeometry(w, d, h), mat); m.position.set(x, y, z); m.rotation.z = rz;
+  m.castShadow = true; m.receiveShadow = true; scene.add(m); return m;
+}
+function cyl(r, h, mat, x, y, z, seg = 24) {
+  const m = new THREE.Mesh(new THREE.CylinderGeometry(r, r, h, seg), mat); m.rotation.x = Math.PI / 2; m.position.set(x, y, z);
+  m.castShadow = true; m.receiveShadow = true; scene.add(m); return m;
+}
+function plane(w, h, mat, x, y, z, rx = Math.PI / 2) {
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), mat); m.position.set(x, y, z); m.rotation.x = rx; m.receiveShadow = true;
+  scene.add(m); return m;
+}
+
+// ---------------- Kyle's Montreal flat
+box(7, 6, 0.1, toon('#ffffff', tex('planks.png', [3, 3])), 0, 1, -0.05);                     // floor
+const wallMat = toon('#ffffff', tex('wallpaper.png', [5, 2]));
+box(7, 0.12, 3.2, wallMat, 0, 2.56, 1.6);                                                     // back wall
+box(0.12, 6, 3.2, wallMat, -3.0, 1, 1.6);                                                     // left wall
+box(0.12, 6, 3.2, wallMat, 3.0, 1, 1.6);                                                      // right wall
+box(7, 0.14, 0.18, toon('#f2ead8'), 0, 2.48, 0.09);                                           // skirting board
+box(7, 6, 0.1, toon('#efe6d4'), 0, 1, 3.25);                                                   // ceiling
+// window with the city outside
+const win = plane(1.3, 1.6, new THREE.MeshBasicMaterial({ map: tex('window.png') }), -1.4, 2.49, 1.75);
+for (const [w, h, x, z] of [[1.46, 0.08, -1.4, 2.59], [1.46, 0.08, -1.4, 0.91], [0.08, 1.7, -2.09, 1.75], [0.08, 1.7, -0.71, 1.75], [0.05, 1.6, -1.4, 1.75], [1.3, 0.05, -1.4, 1.75]])
+  box(w, 0.1, h, toon('#f6f0e2'), x, 2.47, z);
+box(1.6, 0.25, 0.06, toon('#f6f0e2'), -1.4, 2.38, 0.88);                                       // sill
+const plant = new THREE.Mesh(new THREE.SphereGeometry(0.17, 16, 12), toon('#3f9a44')); plant.position.set(-1.0, 2.35, 1.08); plant.castShadow = true; scene.add(plant);
+cyl(0.09, 0.16, toon('#c8603a'), -1.0, 2.35, 0.96);
+// poster + sticky note + bookshelf
+plane(0.62, 0.82, new THREE.MeshToonMaterial({ map: tex('poster.png'), gradientMap: ramp }), 0.15, 2.49, 1.95);
+plane(0.2, 0.2, new THREE.MeshToonMaterial({ map: tex('note.png'), gradientMap: ramp }), 1.25, 2.49, 1.45);
+box(1.2, 0.36, 0.06, toon('#7a4e2e'), 2.2, 2.3, 1.2); box(1.2, 0.36, 0.06, toon('#7a4e2e'), 2.2, 2.3, 1.75); box(1.2, 0.36, 0.06, toon('#7a4e2e'), 2.2, 2.3, 0.65);
+for (const z of [0.83, 1.38, 1.93]) plane(1.12, 0.32, new THREE.MeshToonMaterial({ map: tex('books.png'), gradientMap: ramp }), 2.2, 2.27, z);
+box(0.06, 0.36, 1.9, toon('#7a4e2e'), 1.62, 2.3, 0.95); box(0.06, 0.36, 1.9, toon('#7a4e2e'), 2.78, 2.3, 0.95);
+// rug
+const rug = new THREE.Mesh(new THREE.CircleGeometry(1.1, 40), toon('#c8463a')); rug.position.set(-0.2, 0.6, 0.006); rug.receiveShadow = true; scene.add(rug);
+const rug2 = new THREE.Mesh(new THREE.RingGeometry(0.75, 0.85, 40), toon('#f2c94a')); rug2.position.set(-0.2, 0.6, 0.008); scene.add(rug2);
+// desk, chair, laptop, lamp, mug
+const deskMat = toon('#8a5a32');
+box(1.5, 0.7, 0.06, deskMat, 0.9, 1.6, 0.76);
+for (const [x, y] of [[0.22, 1.32], [1.58, 1.32], [0.22, 1.88], [1.58, 1.88]]) box(0.06, 0.06, 0.74, deskMat, x, y, 0.37);
+box(0.5, 0.5, 0.06, toon('#2f5fa8'), 1.95, 1.2, 0.48); box(0.06, 0.5, 0.6, toon('#2f5fa8'), 2.18, 1.2, 0.8);
+for (const [x, y] of [[1.75, 1.0], [2.15, 1.0], [1.75, 1.4], [2.15, 1.4]]) box(0.04, 0.04, 0.46, toon('#333333'), x, y, 0.23);
+const laptopBase = box(0.42, 0.3, 0.02, toon('#3a3f4a'), 0.75, 1.5, 0.8);
+const lid = new THREE.Group(); lid.position.set(0.75, 1.65, 0.81); lid.rotation.x = -0.28; scene.add(lid);
+const lidBox = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.015, 0.28), toon('#3a3f4a')); lidBox.position.set(0, 0, 0.14); lidBox.castShadow = true; lid.add(lidBox);
+const screenTex = [tex('screen0.png'), tex('screen1.png')];
+const screenMat = new THREE.MeshBasicMaterial({ map: screenTex[0] });
+const screen = new THREE.Mesh(new THREE.PlaneGeometry(0.39, 0.245), screenMat); screen.rotation.x = Math.PI / 2; screen.position.set(0, -0.009, 0.14); lid.add(screen);
+cyl(0.05, 0.03, toon('#c9a04a'), 1.45, 1.75, 0.8); box(0.03, 0.03, 0.4, toon('#c9a04a'), 1.45, 1.75, 1.0);
+const shade = new THREE.Mesh(new THREE.ConeGeometry(0.14, 0.16, 24, 1, true), new THREE.MeshToonMaterial({ color: '#f2c94a', gradientMap: ramp, side: THREE.DoubleSide }));
+shade.rotation.x = Math.PI / 2; shade.position.set(1.45, 1.75, 1.22); scene.add(shade);
+const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.04, 12, 8), new THREE.MeshBasicMaterial({ color: '#fff3c4' })); bulb.position.set(1.45, 1.75, 1.16); scene.add(bulb);
+cyl(0.045, 0.1, toon('#f2f2f2'), 1.15, 1.45, 0.84);
+
+// ---------------- lights: warm key through the window + warm lamp, cool fill
+scene.add(new THREE.HemisphereLight('#bcd4ff', '#6a4a3a', 1.1));
+const sun = new THREE.DirectionalLight('#ffd9a8', 2.6); sun.position.set(-2.6, 6, 3.6); sun.target.position.set(0, 0.6, 0.6);
+sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); Object.assign(sun.shadow.camera, { left: -4, right: 4, top: 4, bottom: -4, near: 0.5, far: 20 });
+sun.shadow.bias = -0.0005; scene.add(sun); scene.add(sun.target);
+const lamp = new THREE.PointLight('#ffc070', 3.2, 6, 1.4); lamp.position.set(1.45, 1.7, 1.12); lamp.castShadow = true; lamp.shadow.mapSize.set(1024, 1024); scene.add(lamp);
+const fill = new THREE.PointLight('#9fc0ff', 1.2, 10, 1.2); fill.position.set(0.5, -2.5, 2.4); scene.add(fill);
+
+// ---------------- Kyle: flat cut-out card, turns on the vertical axis to face the camera
+const CW = 1300, CH = 1700, FIG = 1425, HEIGHT = 1.9;
+const cardH = HEIGHT * CH / FIG, cardW = cardH * CW / CH;
+const kyleTex = {}; for (const n of ['kyle_hold', 'kyle_hold_blink', 'kyle_smug']) kyleTex[n] = tex(n + '.png');
+const kyleMat = new THREE.MeshBasicMaterial({ map: kyleTex.kyle_hold, transparent: true, alphaTest: 0.4, side: THREE.DoubleSide });
+const kyleGeo = new THREE.PlaneGeometry(cardW, cardH); kyleGeo.translate(0, cardH / 2 - cardH * 40 / CH, 0); kyleGeo.rotateX(Math.PI / 2);
+const kyle = new THREE.Mesh(kyleGeo, kyleMat); kyle.position.set(-0.35, 0.55, 0); kyle.castShadow = true;
+kyle.customDepthMaterial = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, map: kyleTex.kyle_hold, alphaTest: 0.4 });
+kyle.userData.outlineParameters = { visible: false };
+scene.add(kyle);
+// the paperclip in his raised hand, in card space (pixels -> metres)
+const clipLocal = new THREE.Vector3((1005 - CW / 2) / CW * cardW, 0, (CH - 450) / CH * cardH - cardH * 40 / CH);
+
+// sparkle (four-point star) on the paperclip
+function starTex() {
+  const c = document.createElement('canvas'); c.width = c.height = 256; const g = c.getContext('2d');
+  const gr = g.createRadialGradient(128, 128, 0, 128, 128, 120); gr.addColorStop(0, 'rgba(255,255,255,0.9)'); gr.addColorStop(1, 'rgba(255,255,255,0)');
+  g.fillStyle = gr; g.fillRect(0, 0, 256, 256); g.fillStyle = '#fff'; g.beginPath(); g.moveTo(128, 8);
+  g.quadraticCurveTo(140, 116, 248, 128); g.quadraticCurveTo(140, 140, 128, 248); g.quadraticCurveTo(116, 140, 8, 128); g.quadraticCurveTo(116, 116, 128, 8); g.fill();
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
+}
+const glint = new THREE.Sprite(new THREE.SpriteMaterial({ map: starTex(), transparent: true, depthTest: false }));
+glint.scale.set(0.001, 0.001, 1); scene.add(glint);
+// dust motes in the window light
+const motes = new THREE.Points(new THREE.BufferGeometry(), new THREE.PointsMaterial({ color: '#fff2cc', size: 0.012, transparent: true, opacity: 0.7 }));
+const mp = new Float32Array(300 * 3); const seeds = []; for (let i = 0; i < 300; i++) seeds.push([Math.random(), Math.random(), Math.random(), Math.random()]);
+motes.geometry.setAttribute('position', new THREE.BufferAttribute(mp, 3)); scene.add(motes);
+
+// ---------------- timeline (word times from the voice track)
+const ease = x => (x = Math.max(0, Math.min(1, x)), x * x * (3 - 2 * x));
+const backOut = x => { x = Math.max(0, Math.min(1, x)); const k = 1.9; return 1 + (k + 1) * Math.pow(x - 1, 3) + k * Math.pow(x - 1, 2); };
+function clipWorld() { kyle.updateMatrixWorld(); return clipLocal.clone().applyMatrix4(kyle.matrixWorld); }
+const SCREEN = new THREE.Vector3(0.75, 1.62, 0.95);
+// camera keys: [t, position, target, fov]
+function keys() {
+  const c = clipWorld();
+  return [
+    [0.0, [-0.05, -2.9, 1.45], [-0.3, 0.55, 1.35], 52],
+    [0.9, [-0.12, -2.05, 1.55], [-0.25, 0.55, 1.42], 50],
+    [1.15, [c.x + 0.25, c.y - 0.95, c.z + 0.05], [c.x, c.y, c.z], 44],
+    [1.7, [c.x + 0.18, c.y - 0.78, c.z + 0.02], [c.x, c.y, c.z], 42],
+    [2.35, [SCREEN.x - 0.25, SCREEN.y - 0.85, SCREEN.z + 0.2], [SCREEN.x, SCREEN.y, SCREEN.z], 44],
+    [3.55, [SCREEN.x - 0.08, SCREEN.y - 0.5, SCREEN.z + 0.07], [SCREEN.x, SCREEN.y, SCREEN.z], 42],
+    [4.15, [0.35, -2.45, 1.5], [0.15, 0.9, 1.2], 50],
+    [5.0, [0.25, -2.2, 1.52], [0.1, 0.9, 1.22], 49],
+  ];
+}
+function camAt(t) {
+  const K = keys(); let a = K[0], b = K[K.length - 1];
+  for (let i = 0; i < K.length - 1; i++) if (t >= K[i][0] && t <= K[i + 1][0]) { a = K[i]; b = K[i + 1]; break; }
+  const k = ease((t - a[0]) / Math.max(1e-6, b[0] - a[0]));
+  const L = (u, v) => u.map((x, i) => x + (v[i] - x) * k);
+  return [L(a[1], b[1]), L(a[2], b[2]), a[3] + (b[3] - a[3]) * k];
+}
+window.renderAt = function (t) {
+  // Kyle: pose by beat, blink, small breathing sway; turn to the camera on Z only
+  const [p, tg, fov] = camAt(t);
+  camera.position.set(p[0] + 0.01 * Math.sin(t * 1.3), p[1], p[2] + 0.006 * Math.sin(t * 1.7));
+  camera.fov = fov; camera.updateProjectionMatrix(); camera.lookAt(tg[0], tg[1], tg[2]);
+  camera.rotateZ(0.012 * Math.sin(t * 0.8) - 0.02);
+  const pose = t > 4.0 ? 'kyle_smug' : ((t % 3.1) < 0.1 ? 'kyle_hold_blink' : 'kyle_hold');
+  kyleMat.map = kyleTex[pose]; kyle.customDepthMaterial.map = kyleTex[pose];
+  kyle.rotation.z = Math.atan2(camera.position.x - kyle.position.x, -(camera.position.y - kyle.position.y)) + Math.PI;
+  kyle.rotation.z = Math.atan2(-(camera.position.x - kyle.position.x), camera.position.y - kyle.position.y) + Math.PI;
+  kyle.rotation.x = 0; kyle.scale.z = 1 + 0.008 * Math.sin(t * 2.4);
+  // laptop: the WANT: A HOUSE note pops on "house"
+  screenMat.map = t >= 3.6 ? screenTex[1] : screenTex[0];
+  // sparkle on "paperclip"
+  const g = t - 1.12, s = g > 0 && g < 0.9 ? 0.16 * backOut(g / 0.25) * (1 - Math.max(0, (g - 0.55) / 0.35)) : 0.0001;
+  const c = clipWorld(); glint.position.set(c.x, c.y - 0.05, c.z + 0.05); glint.scale.set(s, s, 1); glint.material.rotation = t * 1.5;
+  // motes drift in the window beam
+  for (let i = 0; i < 300; i++) { const q = seeds[i];
+    mp[i * 3] = -2.2 + q[0] * 2.4 + 0.05 * Math.sin(t * 0.7 + i); mp[i * 3 + 1] = 0.2 + q[1] * 2.2; mp[i * 3 + 2] = ((q[2] * 2.6 + t * 0.05 * (0.5 + q[3])) % 2.6) + 0.2; }
+  motes.geometry.attributes.position.needsUpdate = true;
+  effect.render(scene, camera);
+  return true;
+};
+// wait for textures, then signal ready
+THREE.DefaultLoadingManager.onLoad = () => { document.title = 'ready'; };
+</script></body></html>

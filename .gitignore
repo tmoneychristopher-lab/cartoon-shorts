@@ -4,3 +4,5 @@ bed.wav
 *.blend
 shorts/two-bombs/plates/*.png
 shorts/two-bombs/*.wav
+node_modules/
+shorts/paperclip-three/frames/
