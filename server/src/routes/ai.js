@@ -1,8 +1,18 @@
-import { z } from 'zod'; import { requireUser } from '../auth.js'; import { generateText } from '../providers/llm.js'; import { audit } from '../audit.js';
+import { z } from 'zod'; import { requireUser } from '../auth.js'; import { generateText, loadKey } from '../providers/llm.js'; import { VIDEO } from '../providers/video.js'; import { needProject } from '../auth.js'; import { chooseTarget } from '../providers/registry.js'; import { audit } from '../audit.js';
 export default async function (app) {
   // checks a saved key/model with a tiny real request — a provider is only "working" after this succeeds
   app.post('/api/ai/test', { preHandler: requireUser, config: { rateLimit: { max: 10, timeWindow: '1 minute' } } }, async (req, reply) => {
-    const b = z.object({ provider: z.enum(['openai', 'anthropic', 'ollama']), model: z.string().max(100).optional(), label: z.string().optional() }).safeParse(req.body); if (!b.success) return reply.code(400).send({ error: 'Choose a provider' });
+    const b = z.object({ provider: z.enum(['openai', 'anthropic', 'ollama', 'replicate', 'fal']), model: z.string().max(100).optional(), label: z.string().optional() }).safeParse(req.body); if (!b.success) return reply.code(400).send({ error: 'Choose a provider' });
+    if (VIDEO[b.data.provider]) { try { const k = loadKey(app.db, app.cfg.masterKey, req.user.id, b.data.provider, b.data.label || 'default'); if (!k?.key) throw new Error(`No ${b.data.provider} API key saved`); const msg = await VIDEO[b.data.provider].check({ key: k.key, baseUrl: k.baseUrl || undefined }); return { ok: true, reply: msg }; } catch (e) { return reply.code(502).send({ ok: false, error: String(e.message).slice(0, 300) }); } }
     const t = Date.now(); try { const text = await generateText(app.db, app.cfg, req.user.id, { ...b.data, prompt: 'Reply with exactly: OK', maxTokens: 10 }); audit(app.db, { userId: req.user.id, action: 'ai.test_ok', target: b.data.provider }); return { ok: true, reply: text.slice(0, 50), ms: Date.now() - t }; }
     catch (e) { audit(app.db, { userId: req.user.id, action: 'ai.test_failed', target: b.data.provider, detail: { error: String(e.message).slice(0, 200) } }); return reply.code(502).send({ ok: false, error: String(e.message).slice(0, 300) }); } });
+  // write the script + scene breakdown with the user's chosen language model (runs on the built-in server worker)
+  app.post('/api/projects/:id/script', { preHandler: requireUser }, async (req, reply) => { if (!needProject(app.db, req, reply, req.params.id, 'editor')) return;
+    const b = z.object({ provider: z.enum(['openai', 'anthropic', 'ollama']), model: z.string().max(100).optional(), label: z.string().optional() }).safeParse(req.body); if (!b.success) return reply.code(400).send({ error: 'Choose a language model' });
+    const id = app.queue.enqueue({ ownerId: req.user.id, projectId: req.params.id, type: 'llm.script', payload: b.data, target: 'server', maxAttempts: 2 }); return reply.code(201).send({ jobId: id }); });
+  // AI video shot for a scene
+  app.post('/api/projects/:id/video-shots', { preHandler: requireUser }, async (req, reply) => { if (!needProject(app.db, req, reply, req.params.id, 'editor')) return;
+    const b = z.object({ provider: z.enum(['replicate', 'fal']), model: z.string().max(200).optional(), prompt: z.string().min(3).max(2000), sceneId: z.string().optional(), seconds: z.number().int().min(2).max(30).default(5), aspect: z.enum(['16:9', '9:16', '1:1']).default('16:9'), label: z.string().optional() }).safeParse(req.body);
+    if (!b.success) return reply.code(400).send({ error: 'Write a prompt for the shot' }); if (b.data.sceneId && !app.db.prepare('SELECT 1 FROM scenes WHERE id=? AND project_id=?').get(b.data.sceneId, req.params.id)) return reply.code(400).send({ error: 'Scene not in this project' });
+    const id = app.queue.enqueue({ ownerId: req.user.id, projectId: req.params.id, sceneId: b.data.sceneId || null, type: 'video.generate', payload: b.data, target: 'server', maxAttempts: 2 }); return reply.code(201).send({ jobId: id }); });
 }

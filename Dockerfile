@@ -4,7 +4,7 @@ WORKDIR /app
 COPY server/package*.json server/
 RUN cd server && npm ci --omit=dev
 COPY server server
-COPY web web
-ENV NODE_ENV=production HOST=0.0.0.0 PORT=8080 DATA_DIR=/data WEB_DIR=/app/web
+COPY app app
+ENV NODE_ENV=production HOST=0.0.0.0 PORT=8080 DATA_DIR=/data WEB_DIR=/app/app
 EXPOSE 8080
 CMD ["node", "server/src/index.js"]

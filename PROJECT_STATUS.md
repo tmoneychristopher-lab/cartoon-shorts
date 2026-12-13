@@ -1,6 +1,8 @@
 # Taowak AI Studio — project status
 
-_Last updated: 13 Dec 2026, session 1 (Phases 1–4)._
+_Last updated: 13 Dec 2026, session 1 (Phases 1–4 done, Phase 5 mostly done, AI video provider added)._
+
+**The old browser-only video website is no longer part of this project.** It is kept only in the backup and on the separate `gh-pages` branch. The new app in `app/` talks only to this backend.
 
 ## Phase 1 — inspection of the existing project (done)
 
@@ -46,10 +48,29 @@ Backup: `backups/taowak-studio-backup-20261213.tgz` (web app, hosted copy, origi
 - Worker protocol (Bearer token): check-in with capabilities (marks the worker verified), claim, heartbeat with progress / checkpoint / log, upload output (type-checked), complete, fail (with retry), cancel signal through the heartbeat. Blender shows "ready" only after a real agent check-in.
 - Language models: interchangeable adapters for OpenAI-compatible APIs, Anthropic and Ollama (local). Keys are decrypted on the server only. `/api/ai/test` makes a tiny real call to confirm a key works.
 
+## New app (`app/`) — replaces the old website
+- Login / create account.
+- Studio home built from the requested design: TAOWAK AI STUDIO, four tiles (2D Animation, 3D Animation, Roblox Studio, AI Video) each showing its real engine status, "Create a new project" (title, story, 16:9 / 9:16, 720p / 1080p / 4K, 30 s to 20 min or custom).
+- Project page: story, AI script + scene writing, character list, Three.js 3D preview, scenes with camera preview and "Make AI video shot", file uploads, job list with progress / cancel / retry (auto-refresh).
+- Settings: AI provider keys with Test button, render-computer connection tokens, engine status.
+
+## Phase 5 — Three.js preview (mostly done)
+- Real three.js scene (PBR lighting, shadows, orbit controls) served from the app's own server.
+- Loads uploaded GLB characters keeping materials, textures, skeleton and animation clips; plays the first clip; validation report (meshes, rigged meshes, bones, materials, textures, clips, problems).
+- Camera moves per scene type (wide, medium, close, low, high, orbit).
+- Built-in stand-in character with idle animation when no GLB is uploaded.
+- Still to do: timeline playback of a whole scene list, several characters per scene, saving camera/blocking edits.
+
+## Built-in server worker (new)
+- Runs jobs that need no Blender: `llm.script` (writes script + characters + scenes with the user's own language model, following the channel rules: starts with "If", "You see" about a quarter in, hero / trick / mocker / twist / payoff) and `video.generate`.
+- AI video providers: Replicate and fal.ai (each hosts Kling, Wan, Veo, Luma, Seedance and more; model is a setting). Polls the provider, downloads the clip, checks it is a real video, stores it and attaches it to the scene.
+
 ## Test results (actual, `cd server && npm test`)
 
-20 of 20 passing:
-database migrations · password hashing · API-key encryption + tamper detection · signed URLs · storage limits + traversal · upload type sniffing · queue capability/target/owner matching · progress + checkpoint · retries/backoff/final failure · cancellation · resume after a vanished worker · AUTOMATIC worker choice · server health/engines/static/signed media with Range · accounts · CSRF + rate limit + hashed sessions · project permissions/sharing/scenes · uploads (accept real audio, reject fake and oversize) · encrypted API keys · OpenAI-compatible call through the server (against a local mock; no real provider key was available) · full worker protocol (register, check-in, claim, progress, output upload, complete, cancel, bad/revoked token).
+23 of 23 passing:
+database migrations · password hashing · API-key encryption + tamper detection · signed URLs · storage limits + traversal · upload type sniffing · queue capability/target/owner matching · progress + checkpoint · retries/backoff/final failure · cancellation · resume after a vanished worker · AUTOMATIC worker choice · server health/engines/static/signed media with Range · accounts · CSRF + rate limit + hashed sessions · project permissions/sharing/scenes · uploads (accept real audio, reject fake and oversize) · encrypted API keys · OpenAI-compatible call through the server (against a local mock; no real provider key was available) · full worker protocol (register, check-in, claim, progress, output upload, complete, cancel, bad/revoked token) · AI script job end to end (mock model) · AI video job end to end with polling, download and storage (mock Replicate) · missing key fails clearly; server worker never takes Blender jobs.
+
+Browser test (headless Chrome, phone size): sign up → studio home → create project → 3D preview renders → GLB with a rig and a "wave" clip uploaded, validated (1 rigged mesh, 2 bones, 1 clip) and animating → settings → connection token. Real-provider tests are pending until you add real keys.
 
 Live engine check on this machine: three.js ready (browser), ffmpeg ready, Blender local unavailable (no agent), Blender cloud unavailable (no worker), Remotion / 2D / Roblox not implemented.
 
@@ -80,4 +101,4 @@ npm start          # http://127.0.0.1:8080 (development creates a local key in d
 Production: set the variables from `server/.env.example`, run `npm start` behind HTTPS.
 
 ## Next implementation task
-Phase 5: Three.js scene preview — a production page (not a dashboard) that logs in, opens a project, loads a GLB character into a three.js scene, plays an animation clip, shows the camera path, and saves scene data back through the API; plus a GLB validation step (rig, materials, animations) with tests.
+Phase 6: Windows local Blender agent — detects Blender, checks in with its version, claims render jobs, runs approved Blender Python scripts in background mode, reports progress, uploads output, supports cancel and resume; plus the Blender scene script that turns a scene (characters as GLB, camera, timing) into frames.

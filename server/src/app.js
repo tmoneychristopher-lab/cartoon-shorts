@@ -1,5 +1,5 @@
 // HTTP server: accounts, projects, jobs/workers, AI providers, signed media delivery, static web app.
-import Fastify from 'fastify'; import fastifyStatic from '@fastify/static'; import rateLimit from '@fastify/rate-limit'; import cookie from '@fastify/cookie'; import multipart from '@fastify/multipart'; import { authPlugin } from './auth.js'; import accountRoutes from './routes/account.js'; import projectRoutes from './routes/projects.js'; import jobRoutes from './routes/jobs.js'; import aiRoutes from './routes/ai.js';
+import Fastify from 'fastify'; import fastifyStatic from '@fastify/static'; import rateLimit from '@fastify/rate-limit'; import cookie from '@fastify/cookie'; import multipart from '@fastify/multipart'; import { authPlugin } from './auth.js'; import accountRoutes from './routes/account.js'; import projectRoutes from './routes/projects.js'; import jobRoutes from './routes/jobs.js'; import aiRoutes from './routes/ai.js'; import { ServerRunner } from './runner.js'; import path from 'node:path';
 import fs from 'node:fs'; import { openDb } from './db.js'; import { makeStorage } from './storage.js'; import { JobQueue } from './queue.js'; import { verifyMedia } from './security.js'; import { engineStatus, AI_PROVIDERS } from './providers/registry.js';
 export async function buildApp(cfg, { logger = false } = {}) {
   const app = Fastify({ logger, bodyLimit: 2 * 1024 * 1024, trustProxy: true });
@@ -19,9 +19,12 @@ export async function buildApp(cfg, { logger = false } = {}) {
       if (start < 0 || start >= st.size || end < start) return reply.code(416).header('Content-Range', `bytes */${st.size}`).send();
       reply.code(206).header('Content-Range', `bytes ${start}-${end}/${st.size}`).header('Content-Length', end - start + 1); return reply.send(storage.createReadStream(key, { start, end })); }
     reply.header('Content-Length', st.size); return reply.send(storage.createReadStream(key)); });
+  const threeDir = path.join(path.dirname(new URL(import.meta.url).pathname), '../node_modules/three');
+  if (fs.existsSync(threeDir)) await app.register(fastifyStatic, { root: threeDir, prefix: '/vendor/three/', decorateReply: false });
   if (fs.existsSync(cfg.webDir)) await app.register(fastifyStatic, { root: cfg.webDir, prefix: '/', index: ['index.html'] });
+  const runner = new ServerRunner(app, { pollMs: cfg.runnerPollMs }); app.decorate('runner', runner); if (cfg.runServerWorker) runner.start();
   // background housekeeping: requeue jobs from vanished workers
   const timer = setInterval(() => { try { queue.recoverExpired(); } catch (e) { app.log.error(e); } }, 15000); timer.unref();
-  app.addHook('onClose', async () => { clearInterval(timer); db.close(); });
+  app.addHook('onClose', async () => { clearInterval(timer); runner.stop(); db.close(); });
   return app;
 }

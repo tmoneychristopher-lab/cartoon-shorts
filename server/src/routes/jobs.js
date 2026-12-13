@@ -1,6 +1,6 @@
 // Job API for users, worker registration, and the authenticated worker protocol used by the local Blender agent and cloud workers.
 import { z } from 'zod'; import { newId, randomToken, sha256 } from '../security.js'; import { requireUser, requireAdmin, needProject } from '../auth.js'; import { audit } from '../audit.js'; import { json } from '../db.js'; import { chooseTarget } from '../providers/registry.js';
-const JOB_TYPES = { 'render.blender': ['blender'], 'render.blender.gpu': ['blender', 'gpu'], 'render.remotion': ['remotion'], 'ffmpeg.concat': ['ffmpeg'], 'ffmpeg.mux': ['ffmpeg'], 'render.threejs': ['threejs'], 'render.roblox': ['roblox'], 'llm.script': [], 'llm.scenes': [], 'tts.narration': [] };
+const JOB_TYPES = { 'render.blender': ['blender'], 'render.blender.gpu': ['blender', 'gpu'], 'render.remotion': ['remotion'], 'ffmpeg.concat': ['ffmpeg'], 'ffmpeg.mux': ['ffmpeg'], 'render.threejs': ['threejs'], 'render.roblox': ['roblox'], 'llm.script': [], 'llm.scenes': [], 'tts.narration': [], 'video.generate': [] };
 const pub = (j) => ({ id: j.id, type: j.type, status: j.status, target: j.target, progress: j.progress, attempts: j.attempts, maxAttempts: j.max_attempts, error: j.error, result: j.result, sceneId: j.scene_id, createdAt: j.created_at, updatedAt: j.updated_at });
 export default async function (app) {
   const { db, queue } = app;
@@ -21,7 +21,7 @@ export default async function (app) {
   app.post('/api/jobs/:id/cancel', { preHandler: requireUser }, async (req, reply) => { const j = ownJob(req, reply); if (!j) return; return { ok: queue.cancel(j.id) }; });
   app.post('/api/jobs/:id/retry', { preHandler: requireUser }, async (req, reply) => { const j = ownJob(req, reply); if (!j) return; return { ok: queue.retry(j.id) }; });
   // ---- worker registration (the secret is shown once) ----
-  app.get('/api/workers', { preHandler: requireUser }, async (req) => ({ workers: db.prepare('SELECT id, kind, name, capabilities, verified_at, last_seen_at, revoked FROM workers WHERE owner_id=? OR (owner_id IS NULL AND ?) ORDER BY created_at').all(req.user.id, req.user.role === 'admin' ? 1 : 0)
+  app.get('/api/workers', { preHandler: requireUser }, async (req) => ({ workers: db.prepare('SELECT id, kind, name, capabilities, verified_at, last_seen_at, revoked FROM workers WHERE id != \'server\' AND (owner_id=? OR (owner_id IS NULL AND ?)) ORDER BY created_at').all(req.user.id, req.user.role === 'admin' ? 1 : 0)
     .map((w) => ({ id: w.id, kind: w.kind, name: w.name, capabilities: json(w.capabilities, []), revoked: !!w.revoked, verified: !!w.verified_at, online: !!w.last_seen_at && w.last_seen_at > Date.now() - 90000, lastSeenAt: w.last_seen_at })) }));
   app.post('/api/workers', { preHandler: requireUser }, async (req, reply) => { const b = z.object({ name: z.string().min(1).max(60), kind: z.enum(['local', 'cloud']).default('local') }).safeParse(req.body); if (!b.success) return reply.code(400).send({ error: 'Invalid worker' });
     if (b.data.kind === 'cloud' && req.user.role !== 'admin') return reply.code(403).send({ error: 'Only an admin can add cloud workers' });

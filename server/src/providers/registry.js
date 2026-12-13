@@ -11,6 +11,8 @@ export const ENGINES = {
     verify: async (cfg, ctx) => ctx.workerWith('local', 'blender') ? { status: 'ready', detail: 'A verified local agent with Blender is connected.' } : { status: 'unavailable', detail: 'No verified local agent with Blender is connected (Phase 6).' } },
   blender_cloud: { label: 'Blender (cloud)', role: 'Headless Blender on cloud CPU/GPU workers', where: 'cloud-worker', interchange: ['glb', 'blend'],
     verify: async (cfg, ctx) => ctx.workerWith('cloud', 'blender') ? { status: 'ready', detail: 'A verified cloud worker with Blender is connected.' } : { status: 'unavailable', detail: 'No verified cloud Blender worker (Phase 7).' } },
+  ai_video: { label: 'AI video (Replicate / fal.ai)', role: 'Generated video shots from a prompt or image', where: 'provider API', interchange: ['mp4'],
+    verify: async (cfg, ctx) => ({ status: 'needs_key', detail: 'Ready when you add a Replicate or fal.ai key in Settings and test it.' }) },
   remotion: { label: 'Remotion', role: 'Composition: scenes, captions, titles, audio into a final timeline', where: 'server/cloud', interchange: ['mp4'],
     verify: async () => ({ status: 'not_implemented', detail: 'Planned for Phase 8.' }) },
   anim2d: { label: '2D animation', role: 'Flat/cartoon 2D scenes', where: 'browser/server', interchange: ['svg', 'png', 'json'], verify: async () => ({ status: 'not_implemented', detail: 'Planned for Phase 10.' }) },
@@ -25,6 +27,8 @@ export const AI_PROVIDERS = {
   elevenlabs: { kind: 'tts', label: 'ElevenLabs voice', needsKey: true },
   fish: { kind: 'tts', label: 'Fish Audio voice', needsKey: true },
   upload: { kind: 'tts', label: 'Your own recording (upload)', needsKey: false },
+  replicate: { kind: 'video', label: 'Replicate (Kling, Wan, Veo, Luma… video models)', needsKey: true, modelConfigurable: true },
+  fal: { kind: 'video', label: 'fal.ai (Kling, Wan, Veo, Seedance… video models)', needsKey: true, modelConfigurable: true },
 };
 
 export async function engineStatus(cfg, db) {
