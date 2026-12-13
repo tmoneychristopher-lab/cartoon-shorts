@@ -1,12 +1,19 @@
+# Test setup: Render's FREE plan (no card). Data is kept in /tmp, so accounts and projects are wiped
+# when the free server sleeps or restarts. For real use switch to plan: starter and add the disk below.
 services:
   - type: web
     name: taowak-ai-studio
     runtime: docker
-    plan: starter
+    plan: free
     healthCheckPath: /api/health
-    disk: { name: data, mountPath: /data, sizeGB: 5 }
     envVars:
       - key: MASTER_KEY
         generateValue: true
+      - key: DATA_DIR
+        value: /tmp/taowak
       - key: ALLOW_SIGNUP
         value: "true"
+# For real use:
+#    plan: starter
+#    disk: { name: data, mountPath: /data, sizeGB: 5 }
+#    (and set DATA_DIR to /data)
