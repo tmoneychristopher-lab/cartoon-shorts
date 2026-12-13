@@ -1,0 +1,12 @@
+services:
+  - type: web
+    name: taowak-ai-studio
+    runtime: docker
+    plan: starter
+    healthCheckPath: /api/health
+    disk: { name: data, mountPath: /data, sizeGB: 5 }
+    envVars:
+      - key: MASTER_KEY
+        generateValue: true
+      - key: ALLOW_SIGNUP
+        value: "true"

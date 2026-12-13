@@ -1,0 +1,38 @@
+import { z } from 'zod'; import { newId, signMedia } from '../security.js'; import { requireUser, needProject } from '../auth.js'; import { audit } from '../audit.js'; import { json } from '../db.js'; import { sniffMime } from '../storage.js';
+const ProjectIn = z.object({ title: z.string().min(1).max(200), kind: z.enum(['short', 'long']).optional(), targetSeconds: z.number().int().min(5).max(3 * 3600).optional(), engine: z.string().max(40).optional(), renderMode: z.enum(['local', 'cloud', 'auto']).optional(), data: z.record(z.any()).optional() });
+const out = (p, role) => ({ id: p.id, title: p.title, kind: p.kind, targetSeconds: p.target_seconds, engine: p.engine, renderMode: p.render_mode, status: p.status, data: json(p.data, {}), role, createdAt: p.created_at, updatedAt: p.updated_at });
+export default async function (app) {
+  const { db } = app; app.addHook('preHandler', async (req, reply) => { if (req.url.startsWith('/api/projects')) return requireUser(req, reply); });
+  app.get('/api/projects', async (req) => ({ projects: db.prepare(`SELECT p.*, CASE WHEN p.owner_id=? THEN 'owner' ELSE m.role END AS r FROM projects p LEFT JOIN project_members m ON m.project_id=p.id AND m.user_id=? WHERE p.owner_id=? OR m.user_id=? ORDER BY p.updated_at DESC`).all(req.user.id, req.user.id, req.user.id, req.user.id).map((p) => out(p, p.r)) }));
+  app.post('/api/projects', async (req, reply) => { const b = ProjectIn.safeParse(req.body); if (!b.success) return reply.code(400).send({ error: 'Invalid project', issues: b.error.issues }); const d = b.data; const id = newId('prj_'); const t = Date.now();
+    db.prepare('INSERT INTO projects (id,owner_id,title,kind,target_seconds,engine,render_mode,data,created_at,updated_at) VALUES (?,?,?,?,?,?,?,?,?,?)').run(id, req.user.id, d.title, d.kind || 'short', d.targetSeconds || null, d.engine || 'threejs', d.renderMode || 'auto', JSON.stringify(d.data || {}), t, t);
+    audit(db, { userId: req.user.id, action: 'project.create', target: id, ip: req.ip }); return reply.code(201).send({ project: out(db.prepare('SELECT * FROM projects WHERE id=?').get(id), 'owner') }); });
+  app.get('/api/projects/:id', async (req, reply) => { const r = needProject(db, req, reply, req.params.id); if (!r) return; const p = db.prepare('SELECT * FROM projects WHERE id=?').get(req.params.id);
+    const scenes = db.prepare('SELECT id, idx, data, status, output_asset_id FROM scenes WHERE project_id=? ORDER BY idx').all(p.id).map((s) => ({ ...s, data: json(s.data, {}) })); return { project: out(p, r), scenes }; });
+  app.patch('/api/projects/:id', async (req, reply) => { if (!needProject(db, req, reply, req.params.id, 'editor')) return; const b = ProjectIn.partial().safeParse(req.body); if (!b.success) return reply.code(400).send({ error: 'Invalid project' }); const d = b.data;
+    const cols = { title: d.title, kind: d.kind, target_seconds: d.targetSeconds, engine: d.engine, render_mode: d.renderMode, data: d.data && JSON.stringify(d.data) }; const set = Object.entries(cols).filter(([, v]) => v !== undefined);
+    if (set.length) db.prepare(`UPDATE projects SET ${set.map(([k]) => k + '=?').join(',')}, updated_at=? WHERE id=?`).run(...set.map(([, v]) => v), Date.now(), req.params.id); return { ok: true }; });
+  app.delete('/api/projects/:id', async (req, reply) => { if (!needProject(db, req, reply, req.params.id, 'owner')) return; db.prepare('DELETE FROM projects WHERE id=?').run(req.params.id); audit(db, { userId: req.user.id, action: 'project.delete', target: req.params.id, ip: req.ip }); return { ok: true }; });
+  app.post('/api/projects/:id/members', async (req, reply) => { if (!needProject(db, req, reply, req.params.id, 'owner')) return; const b = z.object({ email: z.string().email(), role: z.enum(['viewer', 'editor']) }).safeParse(req.body); if (!b.success) return reply.code(400).send({ error: 'Invalid member' });
+    const u = db.prepare('SELECT id FROM users WHERE email=?').get(b.data.email); if (!u) return reply.code(404).send({ error: 'No account with that email' });
+    db.prepare('INSERT INTO project_members (project_id,user_id,role) VALUES (?,?,?) ON CONFLICT DO UPDATE SET role=excluded.role').run(req.params.id, u.id, b.data.role); audit(db, { userId: req.user.id, action: 'project.share', target: req.params.id, detail: b.data }); return { ok: true }; });
+  // scenes: replace the whole list (keeps rendered output of unchanged scenes by idx)
+  app.put('/api/projects/:id/scenes', async (req, reply) => { if (!needProject(db, req, reply, req.params.id, 'editor')) return; const b = z.array(z.record(z.any())).max(2000).safeParse(req.body?.scenes); if (!b.success) return reply.code(400).send({ error: 'Invalid scenes' });
+    const t = Date.now(); db.transaction(() => { db.prepare('DELETE FROM scenes WHERE project_id=? AND idx>=?').run(req.params.id, b.data.length);
+      b.data.forEach((s, i) => { const prev = db.prepare('SELECT id, data FROM scenes WHERE project_id=? AND idx=?').get(req.params.id, i); const d = JSON.stringify(s);
+        if (prev) { if (prev.data !== d) db.prepare("UPDATE scenes SET data=?, status='planned', output_asset_id=NULL, updated_at=? WHERE id=?").run(d, t, prev.id); }
+        else db.prepare('INSERT INTO scenes (id,project_id,idx,data,updated_at) VALUES (?,?,?,?,?)').run(newId('scn_'), req.params.id, i, d, t); }); })();
+    return { scenes: db.prepare('SELECT id, idx, status FROM scenes WHERE project_id=? ORDER BY idx').all(req.params.id) }; });
+  // file uploads (voice, music, models...) — size-limited, type checked by content
+  app.post('/api/projects/:id/assets', async (req, reply) => { if (!needProject(db, req, reply, req.params.id, 'editor')) return; const f = await req.file(); if (!f) return reply.code(400).send({ error: 'No file' });
+    const head = []; let n = 0; const id = newId('ast_'); const key = `${req.user.id}/${req.params.id}/${id}`;
+    const tee = async function* (s) { for await (const c of s) { if (n < 64) { head.push(c); n += c.length; } yield c; } };
+    let r; try { r = await app.storage.put(key, tee(f.file), { maxBytes: app.cfg.maxUploadMb * 1048576 }); } catch (e) { return reply.code(e.code === 'too_large' ? 413 : 400).send({ error: e.message }); }
+    if (f.file.truncated) { await app.storage.remove(key); return reply.code(413).send({ error: 'File too large' }); }
+    const mime = sniffMime(Buffer.concat(head)); if (!mime) { await app.storage.remove(key); return reply.code(415).send({ error: 'Unsupported file type' }); }
+    const kind = mime.split('/')[0] === 'model' || mime.includes('blender') ? 'model' : mime.split('/')[0];
+    db.prepare('INSERT INTO assets (id,owner_id,project_id,kind,storage_key,mime,size_bytes,sha256,meta,created_at) VALUES (?,?,?,?,?,?,?,?,?,?)').run(id, req.user.id, req.params.id, kind, key, mime, r.size, r.sha256, JSON.stringify({ name: String(f.filename).slice(0, 200) }), Date.now());
+    audit(db, { userId: req.user.id, action: 'asset.upload', target: id, detail: { mime, size: r.size } }); return reply.code(201).send({ asset: { id, kind, mime, size: r.size } }); });
+  app.get('/api/projects/:id/assets', async (req, reply) => { if (!needProject(db, req, reply, req.params.id)) return;
+    return { assets: db.prepare('SELECT id, kind, mime, size_bytes, meta, storage_key, created_at FROM assets WHERE project_id=? ORDER BY created_at').all(req.params.id).map((a) => { const s = signMedia(app.cfg.masterKey, a.storage_key, 3600); return { id: a.id, kind: a.kind, mime: a.mime, size: a.size_bytes, meta: json(a.meta, {}), url: `/media/${a.storage_key}?exp=${s.exp}&sig=${s.sig}`, createdAt: a.created_at }; }) }; });
+}
