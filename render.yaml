@@ -1,29 +1,17 @@
-# One-click setup on Render: New > Blueprint > pick this repo.
+# Free test deployment on Render: New > Blueprint > this repo (branch: cutline).
+# Database and file storage live in a free Supabase project, because Render's free tier has no persistent disk.
 services:
   - type: web
     name: cutline
     runtime: docker
-    plan: starter            # a persistent disk needs a paid instance
+    plan: free
     healthCheckPath: /login
-    disk:
-      name: media
-      mountPath: /data
-      sizeGB: 10
     envVars:
-      - key: DATABASE_URL
-        fromDatabase: { name: cutline-db, property: connectionString }
+      - key: DATABASE_URL        # Supabase > Connect > Session pooler URI (with your DB password filled in)
+        sync: false
       - key: DATABASE_SSL
-        value: "false"
-      - key: ANTHROPIC_API_KEY
+        value: "true"
+      - key: SUPABASE_URL        # Supabase > Project Settings > API > Project URL
         sync: false
-      - key: ELEVENLABS_API_KEY
+      - key: SUPABASE_SERVICE_KEY  # Supabase > Project Settings > API Keys > secret / service_role key
         sync: false
-      - key: PEXELS_API_KEY
-        sync: false
-      - key: TAVILY_API_KEY
-        sync: false
-      - key: FAL_KEY
-        sync: false
-databases:
-  - name: cutline-db
-    plan: basic-256mb

@@ -1,4 +1,5 @@
-import { ownedAsset, serveFile } from "@/lib/serve";
+import { ownedAsset } from "@/lib/serve";
+import { storage } from "@/lib/storage";
 
 export const runtime = "nodejs";
 
@@ -8,5 +9,5 @@ export async function GET(req: Request, { params }: { params: Promise<{ id: stri
   const download = new URL(req.url).searchParams.has("download");
   // Only media types render inline; documents are always downloaded.
   const inline = /^(image|video|audio)\//.test(a.mime) && !a.mime.includes("svg");
-  return serveFile(req, a.storageKey, inline ? a.mime : "application/octet-stream", download || !inline ? a.name : undefined);
+  return storage.serve(req, a.storageKey, inline ? a.mime : "application/octet-stream", a.sizeBytes, download || !inline ? a.name : undefined);
 }

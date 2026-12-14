@@ -28,8 +28,13 @@ npm run build && npm start         # or: npm run dev
 
 Open http://localhost:3000 and create an account.
 
-**Supabase:** use the project's Postgres connection string as `DATABASE_URL` and set `DATABASE_SSL=true`.
-Storage is currently the local-disk driver (`src/lib/storage.ts`); the S3-compatible driver for Supabase Storage/S3/R2 is added with deployment.
+**Storage:** with no Supabase settings, files go to `STORAGE_DIR` on local disk. Set `SUPABASE_URL` and `SUPABASE_SERVICE_KEY` to use Supabase Storage instead; the private bucket is created automatically at startup. Supabase's free plan limits each file to 50 MB.
+
+## Free deployment (Render + Supabase)
+
+1. Create a free Supabase project. Copy the **Session pooler** connection string (Connect button), the **Project URL**, and the **secret/service_role key**.
+2. On Render: **New > Blueprint**, pick this repo and branch, and paste those three values when asked.
+3. Wait for the build, then open the `onrender.com` URL. The free server sleeps after 15 idle minutes; the next visit takes about a minute to wake it.
 
 ## Architecture
 

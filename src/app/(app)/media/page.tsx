@@ -3,6 +3,7 @@ import { db, schema } from "@/db";
 import { requireUser } from "@/lib/auth";
 import { PageHeader } from "@/components/ui";
 import { MediaLibrary } from "./media-library";
+import { storage } from "@/lib/storage";
 
 export const metadata = { title: "Media library" };
 
@@ -17,7 +18,7 @@ export default async function MediaPage() {
   return (
     <>
       <PageHeader title="Media library" subtitle="Every upload and generated asset, stored on the server and reusable across projects." />
-      <MediaLibrary assets={assets} projects={projects} />
+      <MediaLibrary assets={assets} projects={projects} maxBytes={storage.maxBytes} />
     </>
   );
 }

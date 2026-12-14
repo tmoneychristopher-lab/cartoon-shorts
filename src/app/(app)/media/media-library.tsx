@@ -25,7 +25,7 @@ const kindIcon = (k: string) => KINDS.find((x) => x.id === k)?.icon ?? File;
 
 type Upload = { id: string; name: string; progress: number; error?: string };
 
-export function MediaLibrary({ assets, projects }: { assets: MediaAsset[]; projects: { id: string; title: string }[] }) {
+export function MediaLibrary({ assets, projects, maxBytes }: { assets: MediaAsset[]; projects: { id: string; title: string }[]; maxBytes: number }) {
   const router = useRouter();
   const [q, setQ] = useState("");
   const [kind, setKind] = useState<MediaKind | "all">("all");
@@ -84,7 +84,7 @@ export function MediaLibrary({ assets, projects }: { assets: MediaAsset[]; proje
             <div className="grid h-10 w-10 place-items-center rounded-lg bg-surface-3 text-ember"><Upload className="h-4 w-4" /></div>
             <div>
               <div className="text-sm font-medium">Drop files to upload</div>
-              <div className="text-xs text-ink-muted">Video, images, audio, scripts · up to 4 GB each</div>
+              <div className="text-xs text-ink-muted">Video, images, audio, scripts · up to {formatBytes(maxBytes)} each</div>
             </div>
           </div>
           <input ref={inputRef} type="file" multiple hidden onChange={(e) => { if (e.target.files) uploadFiles(e.target.files); e.target.value = ""; }}
