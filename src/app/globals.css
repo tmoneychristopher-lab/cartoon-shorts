@@ -1,0 +1,21 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root { color-scheme: dark; }
+
+html, body { background: #09090B; color: #EDEDF0; }
+body { font-feature-settings: "cv11", "ss01"; -webkit-font-smoothing: antialiased; }
+
+::selection { background: rgba(255, 92, 53, 0.35); }
+
+* { scrollbar-width: thin; scrollbar-color: #33333B transparent; }
+
+@layer components {
+  .field {
+    @apply w-full rounded-lg border border-line bg-surface-2 px-3 py-2 text-sm text-ink placeholder:text-ink-faint
+      outline-none transition focus:border-ember/60 focus:ring-2 focus:ring-ember/20 disabled:opacity-50;
+  }
+  .label { @apply mb-1.5 block text-xs font-medium uppercase tracking-wide text-ink-muted; }
+  .card { @apply rounded-xl border border-line bg-surface; }
+}
